@@ -1,0 +1,762 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Análisis de los Niveles de Concreción Curricular en Ecuador (1996-2023) | Dashboard Académico</title>
+    
+    <!-- Librerías Externas -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&family=JetBrains+Mono&display=swap" rel="stylesheet">
+
+    <style>
+        :root {
+            --bg-body: #080a0f;
+            --bg-sidebar: #0f121a;
+            --bg-card: #161b26;
+            --accent: #38bdf8;
+            --accent-glow: rgba(56, 189, 248, 0.2);
+            --text-main: #f1f5f9;
+            --text-dim: #94a3b8;
+            --border: #262f3f;
+            --math-gold: #f59e0b;
+            --danger: #ef4444;
+            --success: #10b981;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background-color: var(--bg-body);
+            color: var(--text-main);
+            font-family: 'Inter', sans-serif;
+            display: flex;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* SIDEBAR */
+        aside {
+            width: 280px;
+            background-color: var(--bg-sidebar);
+            border-right: 1px solid var(--border);
+            padding: 2rem 1.5rem;
+            position: fixed;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            z-index: 100;
+        }
+
+        .logo-area {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 3rem;
+        }
+
+        .logo-area i {
+            font-size: 1.5rem;
+            color: var(--accent);
+        }
+
+        .logo-area span {
+            font-weight: 800;
+            letter-spacing: -0.5px;
+            font-size: 1.1rem;
+        }
+
+        nav ul {
+            list-style: none;
+        }
+
+        nav li {
+            padding: 0.85rem 1rem;
+            margin-bottom: 0.5rem;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: 0.3s;
+            color: var(--text-dim);
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-size: 0.9rem;
+        }
+
+        nav li:hover, nav li.active {
+            background-color: var(--bg-card);
+            color: var(--text-main);
+            border-left: 3px solid var(--accent);
+        }
+
+        /* MAIN CONTENT */
+        main {
+            margin-left: 280px;
+            padding: 2.5rem;
+            width: calc(100% - 280px);
+        }
+
+        .header-title {
+            margin-bottom: 2.5rem;
+        }
+
+        .header-title h1 {
+            font-size: 1.8rem;
+            font-weight: 800;
+            margin-bottom: 0.5rem;
+        }
+
+        .header-title p {
+            color: var(--text-dim);
+        }
+
+        /* GRID SYSTEM */
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: repeat(12, 1fr);
+            gap: 1.5rem;
+        }
+
+        .card {
+            background-color: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 1.5rem;
+            transition: transform 0.3s ease;
+        }
+
+        .span-12 { grid-column: span 12; }
+        .span-8 { grid-column: span 8; }
+        .span-4 { grid-column: span 4; }
+
+        /* SECCIONES DINCÁMICAS */
+        .content-section {
+            display: none;
+            animation: fadeIn 0.4s ease-out;
+        }
+
+        .content-section.active {
+            display: block;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* TIMELINE COMPONENT */
+        .milestone-nav {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 2rem;
+            position: relative;
+        }
+
+        .milestone-nav::before {
+            content: '';
+            position: absolute;
+            top: 50%;
+            width: 100%;
+            height: 2px;
+            background: var(--border);
+            z-index: 1;
+        }
+
+        .m-node {
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            background: var(--bg-card);
+            border: 3px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 2;
+            cursor: pointer;
+            transition: 0.3s;
+            font-size: 0.75rem;
+            font-weight: 800;
+        }
+
+        .m-node.active {
+            border-color: var(--accent);
+            box-shadow: 0 0 15px var(--accent-glow);
+            transform: scale(1.15);
+        }
+
+        /* NCC COMPARISON */
+        .ncc-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 1rem;
+        }
+
+        .ncc-table th, .ncc-table td {
+            padding: 1.2rem;
+            text-align: left;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .ncc-table th {
+            color: var(--accent);
+            font-size: 0.8rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .level-label {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.7rem;
+            padding: 4px 8px;
+            background: #1e293b;
+            border-radius: 4px;
+            color: var(--accent);
+        }
+
+        /* MATH FOCUS ANALYTICS */
+        .math-evol-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 2rem;
+            margin-top: 1rem;
+        }
+
+        .math-box {
+            padding: 1.5rem;
+            border-radius: 8px;
+            background: rgba(0,0,0,0.2);
+            border-left: 4px solid var(--math-gold);
+        }
+
+        /* REFLECTION BOX */
+        .asymptote-box {
+            background: linear-gradient(135deg, #1e293b 0%, #080a0f 100%);
+            border: 1px solid var(--accent);
+            padding: 2rem;
+            border-radius: 12px;
+            position: relative;
+        }
+
+        .asymptote-box::after {
+            content: 'f\'(x)';
+            position: absolute;
+            top: 10px;
+            right: 20px;
+            font-family: 'JetBrains Mono';
+            color: var(--accent);
+            opacity: 0.3;
+            font-size: 2rem;
+        }
+
+        /* CHART CONTAINER */
+        .chart-wrap {
+            height: 350px;
+            width: 100%;
+        }
+
+        footer {
+            margin-top: 3rem;
+            text-align: center;
+            font-size: 0.8rem;
+            color: var(--text-dim);
+            padding-bottom: 2rem;
+        }
+
+	.ncc-table td {
+   	    vertical-align: top;
+    	    line-height: 1.5;
+	}
+
+	.ncc-table strong {
+    	    color: var(--text-main);
+	}
+
+	.card h4 {
+    	font-size: 0.8rem;
+    	text-transform: uppercase;
+    	letter-spacing: 1px;
+	}
+
+.ncc-table td, .ncc-table th {
+    vertical-align: top;
+    line-height: 1.45;
+}
+
+.ncc-table {
+    table-layout: fixed;
+}
+
+.ncc-table td {
+    font-size: 0.95rem;
+}
+    </style>
+</head>
+<body>
+
+    <aside>
+        <div class="logo-area">
+            <i class="fas fa-project-diagram"></i>
+            <span>ANÁLISIS CURRICULAR</span>
+        </div>
+        <nav>
+            <ul>
+                <li class="active" onclick="showTab('tab-general', this)"><i class="fas fa-home"></i> Visión General</li>
+                <li onclick="showTab('tab-timeline', this)"><i class="fas fa-stream"></i> Hitos Históricos</li>
+                <li onclick="showTab('tab-ncc', this)"><i class="fas fa-layer-group"></i> Niveles NCC</li>
+                <li onclick="showTab('tab-math', this)"><i class="fas fa-square-root-alt"></i> Foco Matemático</li>
+                <li onclick="showTab('tab-entropy', this)"><i class="fas fa-chart-line"></i> Entropía Curricular</li>
+                <li onclick="showTab('tab-reflection', this)"><i class="fas fa-brain"></i> La Derivada del Cambio</li>
+            </ul>
+        </nav>
+    </aside>
+
+    <main>
+        <div class="header-title">
+            <h1 id="main-title">Análisis de Niveles de Concreción</h1>
+            <p>Evolución de la educación ecuatoriana con enfoque en pensamiento lógico-matemático (1996 - 2023).</p>
+        </div>
+
+        <!-- TAB: GENERAL -->
+        <section id="tab-general" class="content-section active">
+            <div class="dashboard-grid">
+                <div class="card span-8">
+                    <h3>Síntesis de la Transformación Curricular</h3>
+                    <p style="margin-top: 1rem; color: var(--text-dim); line-height: 1.6;">
+                        El currículo ecuatoriano ha transitado desde un paradigma <strong>prescriptivo y centralizado</strong> hacia un modelo de <strong>autonomía competencial</strong>. Este Dashboard analiza la tensión entre la norma nacional (Macro) y la práctica pedagógica (Micro), evidenciando cómo la flexibilidad ha crecido proporcionalmente a la complejidad social.
+                    </p>
+                    <div class="math-evol-row">
+                        <div class="math-box">
+                            <h4 style="color: var(--math-gold);">Mecánica (1996)</h4>
+                            <p style="font-size: 0.85rem;">Algoritmia, repetición y memorización del proceso.</p>
+                        </div>
+                        <div class="math-box" style="border-left-color: var(--accent);">
+                            <h4 style="color: var(--accent);">Modelización (2023)</h4>
+                            <p style="font-size: 0.85rem;">Resolución de problemas en contextos reales y pensamiento computacional.</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="card span-4" style="text-align: center; display: flex; flex-direction: column; justify-content: center;">
+                    <h2 style="font-size: 3rem; color: var(--accent);">27</h2>
+                    <p style="font-weight: 600;">Años de Análisis</p>
+                    <hr style="margin: 1rem 0; border: 0; border-top: 1px solid var(--border);">
+                    <p style="font-size: 0.8rem; color: var(--text-dim);">5 Macro-Hitos Identificados</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB: TIMELINE -->
+        <section id="tab-timeline" class="content-section">
+            <div class="card span-12">
+                <div class="milestone-nav">
+                    <div class="m-node active" onclick="updateTimeline(0)">1996</div>
+                    <div class="m-node" onclick="updateTimeline(1)">2010</div>
+                    <div class="m-node" onclick="updateTimeline(2)">2016</div>
+                    <div class="m-node" onclick="updateTimeline(3)">P.PAN</div>
+                    <div class="m-node" onclick="updateTimeline(4)">2023</div>
+                </div>
+
+                <div id="timeline-card" class="card" style="background: rgba(0,0,0,0.15); border-style: dashed;">
+                    <!-- Contenido dinámico via JS -->
+                    <h2 id="milestone-year" style="color: var(--accent);">1996: Enfoque por Contenidos</h2>
+<div class="dashboard-grid" style="margin-top: 1.5rem;">
+
+    <div class="span-6 card">
+        <h4 style="color: var(--danger); margin-bottom: 0.5rem;">Modelo Curricular</h4>
+        <p style="font-size: 0.9rem; line-height: 1.6;">
+            Centrado en objetivos conductuales y contenidos enciclopédicos.
+        </p>
+    </div>
+
+    <div class="span-6 card">
+        <h4 style="color: var(--danger); margin-bottom: 0.5rem;">Impacto Matemático</h4>
+        <p style="font-size: 0.9rem; line-height: 1.6;">
+            Prioridad en la aritmética manual y el trabajo mecánico de algoritmos. La Matemática se enseñaba como acumulación de contenidos.
+        </p>
+    </div>
+
+    <div class="span-6 card">
+        <h4 style="color: var(--danger); margin-bottom: 0.5rem;">Relación NCC</h4>
+        <p style="font-size: 0.9rem; line-height: 1.6;">
+            Rigidez alta. El nivel Macro define qué enseñar y deja poco margen de adaptación al nivel Meso y Micro.
+        </p>
+    </div>
+
+    <div class="span-6 card">
+        <h4 style="color: var(--danger); margin-bottom: 0.5rem;">Transición clave</h4>
+        <p style="font-size: 0.9rem; line-height: 1.6;">
+            Punto de partida del sistema: predomina el qué enseñar. La Matemática se organiza por temas y contenidos, no por desempeños ni competencias.
+        </p>
+    </div>
+
+    <div class="span-12 card">
+        <h4 style="color: var(--danger); margin-bottom: 0.5rem;">Flexibilidad</h4>
+        <p style="font-size: 0.95rem; line-height: 1.6;">
+            <span style="color: var(--danger); font-weight: 700;">Nula / Cerrada</span>
+        </p>
+    </div>
+
+</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB: NCC COMPARISON -->
+        <section id="tab-ncc" class="content-section">
+            <div class="card span-12">
+                <h3>Dashboard Comparativo de Niveles de Concreción (NCC)</h3>
+                <table class="ncc-table">
+                    <thead>
+    <tr>
+        <th style="width: 14%;">Nivel</th>
+        <th>1996</th>
+        <th>2010</th>
+        <th>2016</th>
+        <th>Post-pandemia</th>
+        <th>2023</th>
+    </tr>
+</thead>
+<tbody>
+<tr>
+    <td><span class="level-label">MACRO (Estado)</span></td>
+    <td>
+        Objetivos y contenidos.
+        <br><strong>Ejemplo:</strong> geometría, operaciones básicas.
+    </td>
+    <td>
+        Destrezas e indicadores esenciales.
+        <br><strong>Ejemplo:</strong> resolución de problemas aritméticos.
+    </td>
+    <td>
+        Bloques curriculares y DCD.
+        <br><strong>Ejemplo:</strong> Geometría y Medida; Álgebra y Funciones.
+    </td>
+    <td>
+        Aprendizajes básicos imprescindibles.
+        <br><strong>Ejemplo:</strong> porcentajes, lectura de gráficos, cálculo básico.
+    </td>
+    <td>
+        Competencias matemáticas.
+        <br><strong>Ejemplo:</strong> modelación, análisis de datos, pensamiento computacional.
+    </td>
+</tr>
+
+<tr>
+    <td><span class="level-label">MESO (Institución)</span></td>
+    <td>
+        Organización institucional del área.
+        <br><strong>Ejemplo:</strong> distribución anual de contenidos de geometría y fracciones.
+    </td>
+    <td>
+        Planificación institucional por destrezas.
+        <br><strong>Ejemplo:</strong> secuenciación de números, medida y resolución de problemas.
+    </td>
+    <td>
+        PCI y PCA articulados por bloques.
+        <br><strong>Ejemplo:</strong> organización institucional de Álgebra, Geometría y Estadística.
+    </td>
+    <td>
+        Priorización curricular institucional.
+        <br><strong>Ejemplo:</strong> selección de contenidos matemáticos esenciales.
+    </td>
+    <td>
+        Contextualización flexible del currículo.
+        <br><strong>Ejemplo:</strong> Matemática vinculada a STEAM o educación financiera.
+    </td>
+</tr>
+
+<tr>
+    <td><span class="level-label">MICRO (Aula)</span></td>
+    <td>
+        Planificación de clase centrada en contenidos.
+        <br><strong>Ejemplo:</strong> división, áreas de figuras planas.
+    </td>
+    <td>
+        Actividades para desarrollar destrezas.
+        <br><strong>Ejemplo:</strong> problemas con fracciones y proporciones.
+    </td>
+    <td>
+        Microplanificación con DCD.
+        <br><strong>Ejemplo:</strong> Geometría y Medida con criterios de desempeños.
+    </td>
+    <td>
+        Adaptación de aprendizajes imprescindibles.
+        <br><strong>Ejemplo:</strong> cálculo básico, porcentajes y gráficos.
+    </td>
+    <td>
+        Experiencias contextualizadas y competenciales.
+        <br><strong>Ejemplo:</strong> presupuesto, análisis de datos, uso de GeoGebra.
+    </td>
+</tr>
+</tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- TAB: MATH FOCUS -->
+        <section id="tab-math" class="content-section">
+            <div class="dashboard-grid">
+                <div class="span-7 card">
+                    <h3>Evolución de la Didáctica Matemática</h3>
+                    <div style="margin-top: 1.5rem;">
+                        <canvas id="mathChart"></canvas>
+                    </div>
+                </div>
+                <div class="span-5 card">
+                    <h3>Cambio de Paradigma</h3>
+                    <ul style="list-style: none; margin-top: 1rem;">
+                        <li style="margin-bottom: 1.5rem;">
+                            <span style="color: var(--math-gold); font-weight: 800; display: block;">Procedimental vs Conceptual</span>
+                            <small>Antes: ¿Cómo se resuelve? (Algoritmo). Ahora: ¿Para qué sirve y por qué funciona? (Lógica).</small>
+                        </li>
+                        <li style="margin-bottom: 1.5rem;">
+                            <span style="color: var(--accent); font-weight: 800; display: block;">Transmisor vs Facilitador</span>
+                            <small>El docente de matemáticas ya no es el verificador de resultados, sino un guía en el modelamiento de problemas.</small>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB: ENTROPÍA -->
+        <section id="tab-entropy" class="content-section">
+            <div class="card span-12">
+                <h3>Gráfico de Entropía Curricular</h3>
+                <p style="color: var(--text-dim); margin-bottom: 1rem;">Correlación entre la Complejidad Normativa (Macro) y la Flexibilidad Pedagógica (Micro).</p>
+                <div class="chart-wrap">
+                    <canvas id="entropyChart"></canvas>
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB: REFLECTION -->
+<section id="tab-reflection" class="content-section">
+    <div class="asymptote-box span-12">
+        <h2 style="margin-bottom: 1rem;">La Derivada del Cambio: Reflexión Crítica</h2>
+        <div class="dashboard-grid">
+            <div class="span-8">
+                <p style="line-height: 1.8; color: var(--text-dim); max-width: 900px;">
+                    Al revisar la evolución curricular del Ecuador entre 1996 y 2023, se puede notar que sí han existido cambios importantes en la manera de entender la enseñanza de la Matemática. Se ha pasado de un enfoque centrado en contenidos y procedimientos rígidos hacia propuestas que priorizan destrezas, criterios de desempeño, competencias y mayor flexibilidad. Sin embargo, el límite que todavía no se ha logrado superar está en la práctica real del aula. Aunque el currículo ha cambiado en el papel, en muchos casos la enseñanza de la Matemática sigue apoyándose en la repetición mecánica, la memorización de procesos y la búsqueda de una única respuesta correcta, dejando en segundo plano el razonamiento, la argumentación y la resolución de problemas.
+                </p>
+
+                <p style="line-height: 1.8; color: var(--text-dim); margin-top: 1rem;">
+                    Desde esta perspectiva, el principal obstáculo no parece estar únicamente en la normativa, sino en la dificultad para convertir esos cambios curriculares en experiencias de aprendizaje realmente significativas. La flexibilidad curricular, por sí sola, no garantiza innovación. Para que exista una transformación verdadera en la enseñanza de la Matemática, se necesita formación docente sólida, tiempo para planificar, acompañamiento pedagógico y estrategias que permitan conectar la matemática con situaciones auténticas del contexto del estudiante.
+                </p>
+
+                <div style="margin-top: 1.5rem; padding: 1rem; border: 1px dashed var(--math-gold); border-radius: 8px;">
+                    <h4 style="color: var(--math-gold); margin-bottom: 0.5rem;">Propuesta para el currículo 2030</h4>
+                    <p style="font-size: 0.95rem; line-height: 1.7; color: var(--text-dim);">
+                        Si tuviese que plantear una base lógico-matemática para el currículo 2030, partiría del principio de resolución de problemas contextualizados. La Matemática debería organizarse menos como una secuencia de contenidos aislados y más como una herramienta para analizar, interpretar y resolver situaciones del entorno. Esto implicaría fortalecer el razonamiento, la modelización, la argumentación y la toma de decisiones, de modo que el estudiante no solo aprenda a calcular, sino también a pensar matemáticamente y a usar ese pensamiento para comprender la realidad. Desde una perspectiva lógico-matemática, el problema puede entenderse como una ruptura en la coherencia del sistema educativo. Mientras el nivel macro propone un cambio, el nivel micro no lo refleja, lo que evidencia que el sistema no funciona de manera lineal. Por ello, el currículo 2030 debería basarse en el principio de correspondencia entre niveles, donde exista una relación directa entre lo que se propone, lo que se planifica y lo que se ejecuta en el aula, similar a un sistema de funciones donde cada nivel depende del otro.
+                    </p>
+                </div>
+            </div>
+
+            <div class="span-4" style="display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,0.3); border-radius: 12px; font-family: 'JetBrains Mono';">
+                <div style="text-align: center; padding: 1rem;">
+                    <p style="color: var(--accent); font-size: 1rem; font-weight: 700;">Límite no superado</p>
+                    <p style="font-size: 0.95rem; margin-top: 12px; color: var(--text-dim); line-height: 1.6;">
+                        La persistencia de prácticas tradicionales en la enseñanza de la Matemática, a pesar de los cambios curriculares.
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+        <footer>
+            Ecuador 1996 - 2023 | Análisis Académico de Postgrado | © 2023
+        </footer>
+    </main>
+
+    <script>
+        // LÓGICA DE NAVEGACIÓN
+        function showTab(tabId, element) {
+            document.querySelectorAll('.content-section').forEach(section => {
+                section.classList.remove('active');
+            });
+            document.querySelectorAll('nav li').forEach(li => {
+                li.classList.remove('active');
+            });
+            document.getElementById(tabId).classList.add('active');
+            element.classList.add('active');
+
+            // Reiniciar gráficos si es necesario
+            if(tabId === 'tab-entropy') renderEntropyChart();
+            if(tabId === 'tab-math') renderMathChart();
+        }
+
+        // LÓGICA DE TIMELINE
+        const milestones = [
+            {
+                year: "1996: Enfoque por Contenidos",
+                model: "Centrado en objetivos conductuales y contenidos enciclopédicos.",
+                math: "Prioridad en la aritmética manual y álgebra abstracta (Baldor). El docente es el transmisor único.",
+                ncc: "Rigidez absoluta. El nivel Macro define qué y cómo enseñar cada semana.",
+        	transition: "Punto de partida del sistema: predomina el qué enseñar. La Matemática se organiza por temas y contenidos, no por desempeños ni competencias.",
+                flex: "Nula / Cerrada",
+                color: "#ef4444"
+            },
+            {
+                year: "2010: Modelo de Destrezas",
+                model: "Actualización y Fortalecimiento Curricular basada en el saber hacer.",
+                math: "Transición desde ejercicios mecánicos hacia el desarrollo de destrezas, donde el estudiante comienza a resolver problemas en lugar de repetir procedimientos.",
+                ncc: "Meso-currículo comienza a estructurar bloques curriculares.",
+        	transition: "Primer desplazamiento importante: del contenido como fin, hacia la destreza como evidencia de aprendizaje. La Matemática comienza a pensarse menos como acumulación de temas y más como uso de procedimientos.",
+                flex: "Media / Estructurada",
+                color: "#f59e0b"
+            },
+            {
+                year: "2016: Reajuste por DCD",
+                model: "Currículo abierto y flexible por subniveles.",
+                math: "Enfoque en 3 bloques: Álgebra y Funciones, Geometría y Medida, Estadística y Probabilidad.",
+                ncc: "Autonomía en Micro-planificación basada en criterios de desempeño.",
+        	transition: "La evolución continúa: de destrezas generales se pasa a destrezas evaluables con criterios de desempeño. La Matemática se orienta hacia aprendizajes más observables y medibles.",
+                flex: "Alta / Abierta",
+                color: "#10b981"
+            },
+            {
+                year: "Post-Pandemia: Currículo Priorizado",
+                model: "Enfoque en competencias para la vida y sostenibilidad.",
+                math: "Selección de contenidos esenciales. Énfasis en la alfabetización matemática.",
+                ncc: "Emergencia. El nivel Micro toma decisiones críticas sobre la priorización.",
+        	transition: "Aquí se acelera el paso hacia el enfoque competencial: ya no interesa abarcar todo, sino asegurar aprendizajes esenciales transferibles a la vida y al contexto.",
+                flex: "Máxima / Emergencia",
+                color: "#8b5cf6"
+            },
+            {
+                year: "2023: Plan Competencial",
+                model: "Currículo basado en competencias y gran flexibilidad.",
+                math: "Inclusión de pensamiento computacional y finanzas. Matemática funcional.",
+                ncc: "Descentralización. La institución define su propia organización de tiempos.",
+        	transition: "Punto de llegada del proceso: de un currículo centrado en contenidos se pasa a uno centrado en competencias, donde importa menos enumerar temas y más desarrollar capacidades transferibles.",
+                flex: "Plena / Autonómica",
+                color: "#38bdf8"
+            }
+        ];
+
+        function updateTimeline(index) {
+            const m = milestones[index];
+            const nodes = document.querySelectorAll('.m-node');
+            nodes.forEach(n => n.classList.remove('active'));
+            nodes[index].classList.add('active');
+
+            const container = document.getElementById('timeline-card');
+            container.innerHTML = `
+                <h2 style="color: ${m.color};">${m.year}</h2>
+                <div class="dashboard-grid" style="margin-top: 1.5rem;">
+
+    <div class="span-6 card">
+        <h4 style="color: ${m.color}; margin-bottom: 0.5rem;">Modelo Curricular</h4>
+        <p style="font-size: 0.9rem; line-height: 1.6;">${m.model}</p>
+    </div>
+
+    <div class="span-6 card">
+        <h4 style="color: ${m.color}; margin-bottom: 0.5rem;">Impacto Matemático</h4>
+        <p style="font-size: 0.9rem; line-height: 1.6;">${m.math}</p>
+    </div>
+
+    <div class="span-6 card">
+        <h4 style="color: ${m.color}; margin-bottom: 0.5rem;">Relación NCC</h4>
+        <p style="font-size: 0.9rem; line-height: 1.6;">${m.ncc}</p>
+    </div>
+
+    <div class="span-6 card">
+        <h4 style="color: ${m.color}; margin-bottom: 0.5rem;">Transición clave</h4>
+        <p style="font-size: 0.9rem; line-height: 1.6;">${m.transition}</p>
+    </div>
+
+    <div class="span-12 card">
+        <h4 style="color: ${m.color}; margin-bottom: 0.5rem;">Flexibilidad</h4>
+        <p style="font-size: 0.95rem; line-height: 1.6;">
+            <span style="color: ${m.color}; font-weight: 700;">${m.flex}</span>
+        </p>
+    </div>
+
+</div>
+            `;
+        }
+
+        // GRÁFICOS
+        let entropyChart, mathChart;
+
+        function renderEntropyChart() {
+            const ctx = document.getElementById('entropyChart').getContext('2d');
+            if(entropyChart) entropyChart.destroy();
+            
+            entropyChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: ['1996', '2010', '2016', 'P.Pan', '2023'],
+                    datasets: [
+                        {
+                            label: 'Complejidad Macro (Normativa)',
+                            data: [90, 85, 95, 60, 45],
+                            borderColor: '#ef4444',
+                            tension: 0.4,
+                            fill: false
+                        },
+                        {
+                            label: 'Flexibilidad Micro (Aula)',
+                            data: [10, 30, 55, 85, 95],
+                            borderColor: '#38bdf8',
+                            tension: 0.4,
+                            fill: false
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { labels: { color: '#f1f5f9' } } },
+                    scales: {
+                        y: { ticks: { color: '#94a3b8' }, grid: { color: '#262f3f' } },
+                        x: { ticks: { color: '#94a3b8' }, grid: { color: '#262f3f' } }
+                    }
+                }
+            });
+        }
+
+        function renderMathChart() {
+            const ctx = document.getElementById('mathChart').getContext('2d');
+            if(mathChart) mathChart.destroy();
+
+            mathChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: ['Memorización', 'Pensamiento Lógico', 'Resolución Problemas', 'Tic/Cálculo'],
+                    datasets: [
+                        {
+                            label: 'Periodo 1996',
+                            data: [95, 20, 15, 5],
+                            backgroundColor: '#ef4444'
+                        },
+                        {
+                            label: 'Periodo 2023',
+                            data: [20, 90, 95, 100],
+                            backgroundColor: '#38bdf8'
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    plugins: { legend: { labels: { color: '#f1f5f9' } } },
+                    scales: {
+                        y: { ticks: { color: '#94a3b8' }, grid: { color: '#262f3f' } },
+                        x: { ticks: { color: '#94a3b8' }, grid: { color: '#262f3f' } }
+                    }
+                }
+            });
+        }
+
+        // Carga inicial
+        window.onload = () => {
+            renderEntropyChart();
+        };
+    </script>
+</body>
+</html>
